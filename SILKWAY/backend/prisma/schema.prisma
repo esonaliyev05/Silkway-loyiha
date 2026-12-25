@@ -1,0 +1,365 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  customer
+  seller
+  manager
+  boss
+}
+
+enum StockReason {
+  created
+  adjustment
+  order
+  cancelled
+}
+
+enum SellerStatus {
+  pending
+  approved
+  rejected
+  blocked
+}
+
+/// half: 50% avans, full: to'liq oldindan to'lov
+enum PaymentPlan {
+  half
+  full
+}
+
+enum PaymentStatus {
+  pending_advance
+  advance_paid
+  paid
+  refunded
+}
+
+model User {
+  id                String   @id @default(uuid())
+  name              String
+  phone             String   @unique
+  email             String?
+  passwordHash      String
+  role              Role     @default(customer)
+  city              String?
+  address           String?
+  tier              String   @default("Standard")
+  avatar            String?
+  isActive          Boolean  @default(true)
+  /// Xodimlar uchun ichki izoh, mijozga ko'rsatilmaydi
+  adminNote         String?
+  notificationPrefs Json     @default("{\"orderStatus\":true,\"telegramBot\":true,\"promoOffers\":false,\"emailDigest\":true}")
+  // Parol almashganda oshiriladi: eski JWT'lar bekor bo'ladi
+  tokenVersion      Int      @default(0)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  addresses      Address[]
+  cartItems      CartItem[]
+  wishlistItems  WishlistItem[]
+  orders         Order[]
+  stockMovements StockMovement[]
+  activities     StaffActivity[]
+  reviews        Review[]
+  sellerProfile  SellerProfile?
+}
+
+/// Sotuvchi do'koni. Faqat approved bo'lsa kabinet ochiq va mahsulotlari saytda ko'rinadi
+model SellerProfile {
+  userId      String       @id
+  shopName    String       @unique
+  description String       @default("")
+  status      SellerStatus @default(pending)
+  /// Boss izohi (masalan rad etish sababi), sotuvchiga ko'rinadi
+  note        String?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  products   Product[]
+  orderItems OrderItem[]
+}
+
+model Warehouse {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  city      String
+  address   String   @default("")
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  products Product[]
+}
+
+/// Faqat mahsulot yetkazilgan xaridor yozadi; bitta mahsulotga bitta sharh
+model Review {
+  id        String   @id @default(uuid())
+  productId Int
+  userId    String
+  rating    Int
+  text      String   @default("")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, userId])
+  @@index([productId, createdAt])
+}
+
+model Courier {
+  id        String   @id @default(uuid())
+  name      String
+  phone     String   @unique
+  vehicle   String
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  orders Order[]
+}
+
+/// Ombor harakati tarixi; mahsulot o'chirilsa ham qoladi
+model StockMovement {
+  id          String      @id @default(uuid())
+  productId   Int?
+  productName String
+  delta       Int
+  stockAfter  Int
+  reason      StockReason
+  orderNumber String?
+  userId      String?
+  createdAt   DateTime    @default(now())
+
+  product Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  user    User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([productId, createdAt])
+}
+
+/// Menejer va bossning admin paneldagi amallari
+model StaffActivity {
+  id        String   @id @default(uuid())
+  userId    String
+  action    String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([createdAt])
+}
+
+/// Kalit-qiymat sozlamalar (masalan "telegram"). Maxfiy tokenlar bu yerda emas, .env da
+model Setting {
+  key   String @id
+  value Json
+}
+
+model Address {
+  id        String   @id @default(uuid())
+  userId    String
+  title     String
+  city      String
+  address   String
+  isDefault Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Language {
+  code      String   @id
+  name      String
+  flag      String   @default("🌐")
+  isActive  Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+}
+
+/// name asosiy tilda (uz); translations: { "ru": { "name": "..." } }
+model Category {
+  id           String   @id @default(uuid())
+  name         String
+  slug         String   @unique
+  active       Boolean  @default(true)
+  icon         String   @default("grid")
+  translations Json     @default("{}")
+  createdAt    DateTime @default(now())
+
+  products Product[]
+}
+
+model Product {
+  id           Int      @id @default(autoincrement())
+  sku          String   @unique
+  name         String
+  categoryId   String
+  subCategory  String?
+  warehouseId  String
+  /// Bo'sh bo'lsa mahsulot Silkway'niki
+  sellerId     String?
+  isActive     Boolean  @default(true)
+  price        Decimal  @db.Decimal(18, 0)
+  oldPrice     Decimal? @db.Decimal(18, 0)
+  discount     String?
+  stock        Int      @default(0)
+  deliveryDays String
+  badge        String?
+  images       String[]
+  colors       Json     @default("[]")
+  variants     String[]
+  specs        Json     @default("{}")
+  description  String   @default("")
+  /// { "ru": { "name", "description", "specs" } }
+  translations Json     @default("{}")
+  rating       Float    @default(0)
+  reviewsCount Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  category       Category        @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  cartItems      CartItem[]
+  wishlistItems  WishlistItem[]
+  orderItems     OrderItem[]
+  stockMovements StockMovement[]
+  reviews        Review[]
+  warehouse      Warehouse       @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  seller         SellerProfile?  @relation(fields: [sellerId], references: [userId], onDelete: Restrict)
+
+  @@index([categoryId])
+  @@index([warehouseId])
+  @@index([sellerId])
+}
+
+model CartItem {
+  id        String   @id @default(uuid())
+  userId    String
+  productId Int
+  quantity  Int
+  color     String
+  variant   String
+  createdAt DateTime @default(now())
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, productId, color, variant])
+}
+
+model WishlistItem {
+  id        String   @id @default(uuid())
+  userId    String
+  productId Int
+  createdAt DateTime @default(now())
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, productId])
+}
+
+/// Yagona qator (id = 1): yetkazish narxi va foyda ulushlari
+model DeliveryConfig {
+  id                      Int      @id @default(1)
+  baseFee                 Decimal  @db.Decimal(18, 0)
+  /// Shu summadan yetkazish bepul
+  freeFrom                Decimal  @db.Decimal(18, 0)
+  /// Silkway mahsulotlari narxidagi foyda ulushi, %. Faqat bossga ko'rinadi
+  profitMarginPercent     Decimal  @default(0) @db.Decimal(5, 2)
+  /// Sotuvchilar mahsulotidan olinadigan komissiya, %
+  sellerCommissionPercent Decimal  @default(0) @db.Decimal(5, 2)
+  updatedAt               DateTime @default(now()) @updatedAt
+}
+
+/// Viloyat uchun alohida narx; qatori yo'q viloyatda DeliveryConfig ishlaydi
+model DeliveryRule {
+  region   String   @id
+  fee      Decimal  @db.Decimal(18, 0)
+  freeFrom Decimal? @db.Decimal(18, 0)
+}
+
+model Order {
+  id               String        @id @default(uuid())
+  orderNumber      String        @unique
+  userId           String
+  status           String        @default("New Order")
+  trackingCode     String?       @unique
+  subtotal         Decimal       @db.Decimal(18, 0)
+  deliveryFee      Decimal       @db.Decimal(18, 0)
+  total            Decimal       @db.Decimal(18, 0)
+  advancePayment   Decimal       @db.Decimal(18, 0)
+  remainingBalance Decimal       @db.Decimal(18, 0)
+  paymentMethod    String
+  paymentStatus    PaymentStatus @default(pending_advance)
+  paymentPlan      PaymentPlan   @default(half)
+  deliveryType     String
+  recipient        String
+  phone            String
+  telegram         String?
+  region           String
+  city             String
+  address          String
+  notes            String?
+  courierId        String?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  user    User                 @relation(fields: [userId], references: [id], onDelete: Restrict)
+  items   OrderItem[]
+  history OrderStatusHistory[]
+  courier Courier?             @relation(fields: [courierId], references: [id], onDelete: SetNull)
+
+  @@index([courierId])
+  @@index([userId, createdAt])
+  @@index([createdAt])
+}
+
+/// Mahsulot keyin o'zgarsa yoki o'chirilsa ham buyurtma tarixi saqlanadi
+model OrderItem {
+  id            String  @id @default(uuid())
+  orderId       String
+  productId     Int?
+  name          String
+  price         Decimal @db.Decimal(18, 0)
+  quantity      Int
+  color         String
+  variant       String
+  image         String?
+  sellerId      String?
+  /// Buyurtma paytidagi foyda (yoki sotuvchi komissiyasi) ulushi, %
+  profitPercent Decimal @default(0) @db.Decimal(5, 2)
+  /// Shu qator ombor qoldig'idan ayirilganmi (bekor qilinganda faqat shunda qaytadi)
+  stockTaken    Boolean @default(true)
+  /// Buyurtma paytidagi nom tarjimalari: { "ru": { "name": "..." } }
+  translations  Json    @default("{}")
+
+  order   Order          @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product Product?       @relation(fields: [productId], references: [id], onDelete: SetNull)
+  seller  SellerProfile? @relation(fields: [sellerId], references: [userId], onDelete: SetNull)
+
+  @@index([orderId])
+  @@index([sellerId])
+  @@index([productId])
+}
+
+model OrderStatusHistory {
+  id        String   @id @default(uuid())
+  orderId   String
+  status    String
+  note      String?
+  createdAt DateTime @default(now())
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId, createdAt])
+}

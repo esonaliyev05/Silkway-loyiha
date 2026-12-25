@@ -1,0 +1,186 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    margin: 0;
+    padding: 0;
+    min-height: 100vh;
+    color: #0F172A;
+    background-color: #F8FAFC;
+    overflow-x: hidden;
+  }
+
+  input, button, select, textarea {
+    font-family: inherit;
+  }
+}
+
+/* Hide scrollbar utility */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Custom slim scrollbar for dropdowns and lists */
+.slim-scrollbar::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+.slim-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+.slim-scrollbar::-webkit-scrollbar-thumb {
+  background: #CBD5E1;
+  border-radius: 9999px;
+}
+.slim-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: #94A3B8;
+}
+
+/* Swiper Hero styles */
+.hero-swiper {
+  border-radius: 1.5rem;
+  overflow: hidden;
+}
+.hero-swiper .swiper-pagination {
+  bottom: 1.25rem !important;
+}
+.hero-swiper .swiper-pagination-bullet {
+  background: rgba(255, 255, 255, 0.45);
+  opacity: 1;
+  width: 8px;
+  height: 8px;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  margin: 0 4px !important;
+}
+.hero-swiper .swiper-pagination-bullet-active {
+  background: #FF6600 !important;
+  width: 28px !important;
+  border-radius: 9999px !important;
+}
+.hero-swiper .swiper-button-next,
+.hero-swiper .swiper-button-prev {
+  display: none;
+}
+
+/* Main Product Detail Swiper */
+.main-product-swiper {
+  border-radius: 1.25rem;
+}
+.main-product-swiper .swiper-pagination-bullet {
+  background: #94A3B8;
+  opacity: 0.5;
+  transition: all 0.2s ease;
+}
+.main-product-swiper .swiper-pagination-bullet-active {
+  background: #FF6600;
+  opacity: 1;
+  width: 20px;
+  border-radius: 9999px;
+}
+.main-product-swiper .swiper-button-next,
+.main-product-swiper .swiper-button-prev {
+  color: #0F172A;
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(8px);
+  width: 38px;
+  height: 38px;
+  border-radius: 9999px;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.12);
+  border: 1px solid rgba(226, 232, 240, 0.8);
+  transition: all 0.2s ease;
+}
+.main-product-swiper .swiper-button-next:hover,
+.main-product-swiper .swiper-button-prev:hover {
+  background: #FFFFFF;
+  color: #FF6600;
+  transform: scale(1.05);
+}
+.main-product-swiper .swiper-button-next::after,
+.main-product-swiper .swiper-button-prev::after {
+  font-size: 13px;
+  font-weight: 800;
+}
+
+/* Thumbnails Swiper */
+.thumbs-swiper .swiper-slide-thumb-active > div {
+  border-color: #FF6600 !important;
+  box-shadow: 0 0 0 2px rgba(255, 102, 0, 0.2);
+}
+
+/* Category Swiper */
+.categories-swiper {
+  padding: 4px 2px 12px 2px !important;
+}
+
+/* Shimmer Skeleton Animation */
+@keyframes shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+.animate-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+.animate-shimmer::after {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  transform: translateX(-100%);
+  background-image: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0,
+    rgba(255, 255, 255, 0.5) 20%,
+    rgba(255, 255, 255, 0.8) 60%,
+    rgba(255, 255, 255, 0)
+  );
+  animation: shimmer 1.6s infinite;
+  content: '';
+}
+
+/* Subtle Tap / Hover Micro-interactions */
+.btn-press {
+  transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.btn-press:active {
+  transform: scale(0.97);
+}
+
+/* Global Focus styling */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid #FF6600;
+  outline-offset: 2px;
+}
+
+/* Badge pulse */
+@keyframes pulseSubtle {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.85; transform: scale(0.98); }
+}
+.animate-pulse-subtle {
+  animation: pulseSubtle 2.5s infinite ease-in-out;
+}

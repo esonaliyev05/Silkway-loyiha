@@ -1,0 +1,61 @@
+# Ixtiyoriy usul (PM2 o'rniga): cp .env.example .env, to'ldiring, keyin docker compose up -d --build
+# Portlar faqat 127.0.0.1 da ochiladi; tashqariga Nginx (deploy/nginx.conf) HTTPS bilan beradi.
+services:
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: silkway
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?.env da POSTGRES_PASSWORD kerak}
+      POSTGRES_DB: silkway
+    volumes:
+      - db:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U silkway"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://silkway:${POSTGRES_PASSWORD}@db:5432/silkway?schema=public
+      JWT_SECRET: ${JWT_SECRET:?.env da JWT_SECRET kerak}
+      CORS_ORIGIN: ${CORS_ORIGIN:?.env da CORS_ORIGIN kerak}
+      TRUST_PROXY: 1
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_ADMIN_CHAT_ID: ${TELEGRAM_ADMIN_CHAT_ID:-}
+      SEED_ADMIN_PHONE: ${SEED_ADMIN_PHONE:-}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-}
+    volumes:
+      - uploads:/data/uploads
+    ports:
+      - "127.0.0.1:5000:5000"
+
+  frontend:
+    build: &web
+      context: ./frontend
+      dockerfile: ../deploy/web.Dockerfile
+      additional_contexts:
+        web-config: ./deploy
+      args:
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:?.env da VITE_API_BASE_URL kerak}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:80"
+
+  crm:
+    build:
+      <<: *web
+      context: ./crm
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8081:80"
+
+volumes:
+  db:
+  uploads:
